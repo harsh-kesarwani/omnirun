@@ -1,0 +1,43 @@
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_library", "py_test")
+
+py_test(
+    name = "appgarageweekomnirun_test",
+    size = "small",
+    srcs = ["appgarageweekomnirun_test.py"],
+    deps = [
+        "//app:main_lib",
+        "@unified_ci_python_deps//fastapi",
+        # keep
+        "@unified_ci_python_deps//httpx",
+        # keep
+        "@unified_ci_python_deps//pytest",
+        # keep
+        "@unified_ci_python_deps//pytest_asyncio",
+    ],
+)
+
+py_test(
+    name = "test_main",
+    size = "small",
+    srcs = ["test_main.py"],
+    deps = [
+        "//app:main_lib",
+        "@unified_ci_python_deps//pytest",
+    ],
+)
+
+test_suite(
+    name = "test_units",
+    tests = [
+        ":test_main",
+        "//tests/config:test_settings",
+        "//tests/models:test_health_response",
+        "//tests/routes:test_health",
+    ],
+)
+
+py_library(
+    name = "tests",
+    srcs = ["__init__.py"],
+    visibility = ["//:__subpackages__"],
+)

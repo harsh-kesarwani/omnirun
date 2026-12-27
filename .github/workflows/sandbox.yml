@@ -1,0 +1,50 @@
+name: Run sandbox example
+
+# Manual only: this creates a real sandbox through live API calls.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox-run
+  cancel-in-progress: false
+
+jobs:
+  sandbox:
+    runs-on: gh-hosted
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.21"
+          cache: npm
+
+      - name: Configure Artifactory
+        run: cp .npmrc-ci .npmrc
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        env:
+          NPM_TOKEN: ${{ secrets.FACS_ARTIFACTORY_TOKEN }}
+
+      - run: npm test
+
+      # Temporary diagnostic; non-fatal so later steps still run.
+      - name: Check sandbox Runtime endpoint connectivity
+        run: |
+          nslookup sandbox-adobeioruntime.net || true
+          curl -v --output /dev/null --connect-timeout 10 --max-time 20 https://sandbox-adobeioruntime.net/ || true
+
+      - name: Create, exec, and destroy sandbox
+        run: npm start
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE }}
+          AIO_RUNTIME_AUTH: ${{ secrets.AIO_RUNTIME_AUTH }}
+          # Optional: enables the Copilot CLI prompt inside the sandbox.
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}

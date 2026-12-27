@@ -1,0 +1,43 @@
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_binary", "py_library")
+
+# Export files for use in other packages
+exports_files([
+    "main.py",
+    "__init__.py",
+])
+
+# Python libraries
+py_library(
+    name = "main_lib",
+    srcs = [
+        "__init__.py",
+        "main.py",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//app/config",
+        "//app/routes",
+        "@unified_ci_python_deps//fastapi",
+        "@unified_ci_python_deps//uvicorn",
+    ],
+)
+
+# Development server with hot-reload
+py_binary(
+    name = "dev",
+    srcs = [
+        "main.py",
+    ],
+    args = [],
+    env = {
+        "DEBUG": "true",
+    },
+    main = "main.py",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//app/config",
+        "//app/routes",
+        "@unified_ci_python_deps//fastapi",
+        "@unified_ci_python_deps//uvicorn",
+    ],
+)

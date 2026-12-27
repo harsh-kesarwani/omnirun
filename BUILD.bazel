@@ -1,0 +1,152 @@
+# Root BUILD file
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_application")
+load("@adobe_platform_python_rules//rules/container:python_container.bzl", "python_container_image")
+load("@aspect_rules_lint//format:defs.bzl", "format_multirun")
+load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
+load("@rules_multirun//:defs.bzl", "multirun")
+load("@rules_oci//oci:defs.bzl", "oci_load")
+load("@rules_uv//uv:pip.bzl", "pip_compile")
+
+exports_files([
+    "pyproject.toml",
+    "requirements_service.lock",
+])
+
+# Service-specific deps (pre-wired). Step 2: after editing pyproject.toml, run bazel run //:requirements_service.update
+# Targets: //:requirements_service.update (regenerate lock), //:requirements_service.test (CI check)
+pip_compile(
+    name = "requirements_service",
+    args = [
+        "--all-extras",
+        "--index-url=https://artifactory.corp.adobe.com/artifactory/api/pypi/pypi-remote/simple",
+    ],
+    requirements_in = "pyproject.toml",
+    requirements_txt = "requirements_service.lock",
+)
+
+# Format Python files with ruff and Starlark files (BUILD/*.bzl) with buildifier, hermetically.
+format_multirun(
+    name = "format",
+    jobs = 1,
+    python = "@aspect_rules_lint//format:ruff",
+    starlark = "@buildifier_prebuilt//:buildifier",
+    starlark_check_args = [
+        "-mode=check",
+        "-lint=warn",
+    ],
+)
+
+# This alias checks for formatting/lint issues (same target names as the Java repo).
+alias(
+    name = "lint",
+    actual = ":format.check",
+)
+
+# This alias checks and then auto-fixes formatting/lint issues.
+alias(
+    name = "lint.fix",
+    actual = ":format",
+)
+
+# Gazelle configuration - Python specific directives
+# gazelle:exclude bazel-*
+# gazelle:python_generation_mode package
+#
+# Emit the Adobe platform py_library/py_binary/py_test wrappers instead of
+# upstream rules_python, so generated targets pick up the platform defaults.
+# gazelle:map_kind py_library py_library @adobe_platform_python_rules//rules:python_rules.bzl
+# gazelle:map_kind py_binary py_binary @adobe_platform_python_rules//rules:python_rules.bzl
+# gazelle:map_kind py_test py_test @adobe_platform_python_rules//rules:python_rules.bzl
+
+# Gazelle binary with Python language plugin
+# Gazelle is a local-only dev tool, run via `bazel run //:gazelle`. Added tag "manual" because
+# (.bazelrc routes run to --config local, compiling the cgo binary natively on the host).
+gazelle_binary(
+    name = "gazelle_bin",
+    languages = [
+        "@rules_python_gazelle_plugin//python",
+    ],
+    tags = ["manual"],
+)
+
+# Main Gazelle target
+gazelle(
+    name = "gazelle",
+    gazelle = ":gazelle_bin",
+    tags = ["manual"],
+)
+
+# This will execute gazelle and lint in sequence (same as the Java repo)
+multirun(
+    name = "rebuild",
+    commands = [
+        ":gazelle",
+        ":lint",
+    ],
+    jobs = 1,
+    tags = ["manual"],
+)
+
+# Platform definitions for cross-compilation
+# Reference platforms from unified-ci-bazel-rules (published as @adobe_platform)
+# See: https://git.corp.adobe.com/adobe-platform/unified-ci-bazel-rules/
+alias(
+    name = "linux_amd64",
+    actual = "@adobe_platform//ethos/linux:x86_64",
+)
+
+alias(
+    name = "linux_arm64",
+    actual = "@adobe_platform//ethos/linux:aarch64",
+)
+
+# Container overlay files (BBC image structure)
+# This genrule copies container files to bazel-bin root so CI can find them
+# When CI builds :appgarageweekomnirun, this automatically runs because it's in data
+genrule(
+    name = "container_overlay",
+    srcs = glob(["container/root/**/*"]),
+    outs = ["etc/services.d/python/run"],
+    cmd = """
+        mkdir -p $$(dirname $(location etc/services.d/python/run))
+        cp $(location container/root/etc/services.d/python/run) $(location etc/services.d/python/run)
+    """,
+    visibility = ["//visibility:public"],
+)
+
+# Main application binary (similar to Java repo's springboot target)
+# The container_overlay is a data dependency, so building this target
+# automatically builds and includes the container overlay files
+# NOTE: gunicorn is required in runfiles for the container run script
+py_application(
+    name = "appgarageweekomnirun",
+    srcs = ["//app:main.py"],
+    data = [":container_overlay"],
+    main = "//app:main.py",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//app:main_lib",
+        "@unified_ci_python_deps//gunicorn",
+    ],
+)
+
+# Local-only OCI targets for now; Unified CI still builds the application payload.
+python_container_image(
+    appname = "appgarageweekomnirun",
+)
+
+oci_load(
+    name = "appgarageweekomnirun_image_load",
+    image = ":appgarageweekomnirun_image_linux_amd64",
+    repo_tags = ["appgarageweekomnirun:local"],
+)
+
+# Aggregator target for CI
+# Usage: bazel test //:appgarageweekomnirun_tests
+test_suite(
+    name = "appgarageweekomnirun_tests",
+    tests = [
+        "//tests:appgarageweekomnirun_test",
+        "//tests:test_units",
+    ],
+)

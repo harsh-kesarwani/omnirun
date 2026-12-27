@@ -1,0 +1,41 @@
+# LLVM to use on macOS hosts, because we need to link the local macOS SDK when
+# building Gazelle.
+bazel_dep(name = "toolchains_llvm", version = "1.1.2")
+
+llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
+llvm.toolchain(
+    llvm_versions = {
+        "darwin-aarch64": "15.0.7",
+        "darwin-x86_64": "15.0.7",
+    },
+)
+use_repo(llvm, "llvm_toolchain")
+
+register_toolchains("@llvm_toolchain//:all")
+
+# Zig to use on all other platforms
+bazel_dep(name = "hermetic_cc_toolchain", version = "4.0.1", dev_dependency = True)
+
+zig = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains", dev_dependency = True)
+
+[
+    zig.exec_platform(
+        arch = "{}".format(arch),
+        os = "{}".format(os),
+    )
+    for arch in [
+        "amd64",
+        "arm64",
+    ]
+    for os in [
+        "linux",
+        "windows",
+    ]
+]
+
+use_repo(zig, zig = "zig_sdk")
+
+register_toolchains(
+    "@zig//toolchain/...",
+    dev_dependency = True,
+)

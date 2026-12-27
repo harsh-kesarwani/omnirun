@@ -1,0 +1,120 @@
+# Import Aspect bazelrc presets
+import %workspace%/.bazelrc.d/.aspect/bazelrc/bazel8.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/convenience.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/correctness.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/debug.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/java.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/javascript.bazelrc
+import %workspace%/.bazelrc.d/.aspect/bazelrc/performance.bazelrc
+
+# Configure URI rewrite rules for downloads
+# https://blog.aspect.build/configuring-bazels-downloader
+common --downloader_config=.bazelrc.d/.bazel-downloader-config
+
+# Use Adobe's private Bazel registry
+common --registry=https://artifactory.corp.adobe.com/artifactory/generic-adobe-bazel-registry-release
+
+# Use the Bazel Central Registry through Artifactory
+common --registry=https://artifactory.corp.adobe.com/artifactory/generic-bcr-bazel-remote
+
+# Common remote build configuration
+build --guard_against_concurrent_changes
+build --incompatible_auto_exec_groups
+build --remote_download_outputs=toplevel
+build --strategy=remote
+build --jobs=200
+build --remote_timeout=600
+build --platform_mappings=.bazelrc.d/platform_mappings
+# Use the linux_amd64 execution platform by default, set --platforms=<platform> to override.
+build --extra_execution_platforms=@adobe_platform//remote_exec/linux:x86_64
+
+# Remote build configuration
+build --remote_cache=grpcs://nativelink.adobe.io:443
+build --remote_executor=grpcs://nativelink.adobe.io:443
+build --remote_instance_name=main
+
+# ...unless we pass --config local, which resets some options:
+build:local --remote_cache=
+build:local --remote_executor=
+build:local --remote_instance_name=
+build:local --jobs=auto
+build:local --strategy=local
+build:local --platform_mappings=
+build:local --extra_execution_platforms=@@platforms//host:host
+
+# ...or explicitly opt in to remote remote execution from a dev machine via --config=remote:
+build:remote --remote_cache=grpcs://nativelink.adobe.io:443
+build:remote --remote_executor=grpcs://nativelink.adobe.io:443
+build:remote --remote_instance_name=main
+build:remote --jobs=200
+build:remote --strategy=remote
+build:remote --platform_mappings=.bazelrc.d/platform_mappings
+build:remote --extra_execution_platforms=@adobe_platform//remote_exec/linux:x86_64
+
+# Don't use the host's default PATH and LD_LIBRARY_PATH.
+build --incompatible_strict_action_env
+# Use hermetic Python bootstrap (toolchain by path); required with strict_action_env (fixes #691).
+build --@rules_python//python/config_settings:bootstrap_impl=script
+
+# Required on windows
+# https://bazel.build/reference/command-line-reference#flag--enable_platform_specific_config
+common --enable_platform_specific_config
+
+# https://bazel.build/docs/windows#symlink
+startup --windows_enable_symlinks
+build:windows --enable_runfiles
+
+# Enable C++ toolchain resolution.
+build --incompatible_enable_cc_toolchain_resolution
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+common --action_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+common --experimental_cc_static_library
+
+# Write build outputs in a platform-specific directory;
+# avoid outputs being wiped and rewritten when switching between platforms.
+common --experimental_platform_in_output_dir
+
+# Build Metrics and Performance Monitoring
+build --show_timestamps
+build --progress_report_interval=5
+build --show_progress_rate_limit=0.1
+
+# Analysis Optimization
+build --keep_going
+
+# Prefer async cleans
+clean --async
+
+# Show test outputs on failures
+test --test_output=errors
+# Test on x86_64 platform by default, set --platforms=<platform> to override.
+test --platforms=//:linux_amd64
+
+# ...unless we pass --config=local, which switches test runs to the host platform instead.
+# CI keeps the linux_amd64 default above via its own configuration. Without this, tests target
+# linux_amd64 unconditionally, which is fine while they execute remotely on Linux workers, but
+# once --config=local forces local execution (see build:local above), a non-Linux dev machine
+# tries to run a linux_amd64 JVM locally and fails with "cannot execute binary file".
+test:local --platforms=@platforms//host
+# Restore the Linux target when opting back into remote tests from a macOS host.
+test:remote --platforms=//:linux_amd64
+
+# Default to --config=local for every command invoked directly on a dev machine, so a bare
+# `bazel build`/`run`/`test`/`cquery`/etc. never talks to the remote cache/executor. UCI
+# overrides the affected flags directly for CI builds, so this only governs local usage.
+#
+# Scoped to build rather than common: test/run/cquery/aquery/info/clean all inherit build's
+# options, but common would force --config=local onto every command, including ones with no
+# notion of remote/local (help, version, shutdown, dump, license) and no local config defined,
+# which fails with "Config value 'local' is not defined in any .rc file".
+build --config=local
+
+# Also trigger at test-specificity, positioned after every plain test line above (including
+# test --platforms=//:linux_amd64). Bazel resolves rc precedence by specificity first: a more
+# specific command's plain line always beats a less specific command's config expansion,
+# regardless of file position; among lines of equal specificity, whichever comes last in the
+# file wins. test:local above only takes effect because this trigger sits after the plain
+# test --platforms=//:linux_amd64 line; move it above that line (or add a new conflicting plain
+# test line below this block) and local `bazel test` silently goes back to targeting
+# linux_amd64. This block must stay last in the file for that reason.
+test --config=local

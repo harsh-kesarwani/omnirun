@@ -1,0 +1,8 @@
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_library")
+
+py_library(
+    name = "models",
+    srcs = ["__init__.py"],
+    visibility = ["//:__subpackages__"],
+    deps = ["@unified_ci_python_deps//pydantic"],
+)

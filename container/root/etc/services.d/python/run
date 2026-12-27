@@ -1,0 +1,91 @@
+#!/bin/bash -e
+
+source /scripts/with-bigcontenv
+
+
+# Set default environment variables for FastAPI/Gunicorn
+export HOST=${HOST:-0.0.0.0}
+export PORT=${PORT:-8080}
+export LOG_LEVEL=${LOG_LEVEL:-INFO}
+export PYTHONUNBUFFERED=${PYTHONUNBUFFERED:-1}
+export PYTHONDONTWRITEBYTECODE=${PYTHONDONTWRITEBYTECODE:-1}
+
+# Default to 4 workers (can be overridden with WORKERS env var)
+WORKERS=${WORKERS:-4}
+
+# Gunicorn configuration
+WORKER_CLASS=${WORKER_CLASS:-uvicorn.workers.UvicornWorker}
+
+# Set up PYTHONPATH to find modules in Bazel runfiles
+# Start with app code
+PYTHONPATH="/application.runfiles/_main"
+
+# Add platform-managed Python packages (unified_ci_python_deps)
+if [ -d "/application.runfiles/adobe_platform_python_rules/third_party/python" ]; then
+    PYTHONPATH="${PYTHONPATH}:/application.runfiles/adobe_platform_python_rules/third_party/python"
+fi
+
+# Add platform wheel packages (adobe_platform_python_rules++python_deps+pypi_whl_* - gunicorn, uvicorn, fastapi, etc.)
+for dir in /application.runfiles/adobe_platform_python_rules++python_deps+pypi_whl_*/; do
+    if [ -d "$dir" ]; then
+        PYTHONPATH="${PYTHONPATH}:${dir}"
+    fi
+done
+
+# Add service-specific pip packages (when using pip.parse with a custom hub_name)
+for dir in /application.runfiles/rules_python++pip+*/site-packages; do
+    if [ -d "$dir" ]; then
+        PYTHONPATH="${PYTHONPATH}:${dir}"
+    fi
+done
+
+export PYTHONPATH
+
+# Build Gunicorn command as array for safe execution
+GUNICORN_ARGS=(
+  "python3" "-m" "gunicorn"
+  "app.main:app"
+  "--workers" "${WORKERS}"
+  "--worker-class" "${WORKER_CLASS}"
+  "--bind" "${HOST}:${PORT}"
+  "--log-level" "${LOG_LEVEL}"
+  "--access-logfile" "-"
+)
+
+# Wrap with New Relic if configured
+if [ "${REPLACE_NEWRELIC_APP}" ] && [ "${REPLACE_NEWRELIC_LICENSE}" ]; then
+  # Per https://docs.newrelic.com/docs/agents/python-agent/installation/advanced-install-new-relic-python-agent
+  # New Relic for python must be started as follows
+  # NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program <prog args>
+  #
+  # However, passing in NEW_RELIC_CONFIG_FILE as a command arg will not work, so export it as an env var instead
+  # So that it's available to the process when invoked.
+  #
+  # Also see https://wiki.corp.adobe.com/x/ILeFVg
+  export NEW_RELIC_CONFIG_FILE="${PYTHON_APP_FOLDER}/newrelic.ini"
+  
+  # Prepend newrelic-admin to the command array
+  GUNICORN_ARGS=("newrelic-admin" "run-program" "${GUNICORN_ARGS[@]}")
+
+  # To enable debugging, pass in -e DEBUG_NEWRELIC=1 when starting up docker
+  if [ "${DEBUG_NEWRELIC}" ] && [ -f "${NEW_RELIC_CONFIG_FILE}" ]; then
+    sed -i.bak 's/#log_file/log_file/' ${NEW_RELIC_CONFIG_FILE}
+    sed -i.bak 's/log_level = info/log_level = debug/' ${NEW_RELIC_CONFIG_FILE}
+
+    echo "Enabled debug logging in ${NEW_RELIC_CONFIG_FILE}"
+  fi
+fi
+
+echo "Starting FastAPI application with Gunicorn + Uvicorn workers"
+echo "Workers: ${WORKERS}, Bind: ${HOST}:${PORT}, Worker Class: ${WORKER_CLASS}"
+echo "Command: ${GUNICORN_ARGS[*]}"
+
+# Use s6-envuidgid + s6-applyuidgid instead of s6-setuidgid so the process retains
+# the daemon supplemental group (GID 1). The AWS IRSA token is mounted root:daemon 640,
+# and s6-setuidgid resets supplemental groups making the token unreadable. s6-applyuidgid
+# sets UID/GID without calling setgroups(), preserving daemon GID across token rotations.
+if command -v s6-envuidgid >/dev/null 2>&1; then
+  exec s6-envuidgid asruser s6-applyuidgid "${GUNICORN_ARGS[@]}"
+else
+  exec "${GUNICORN_ARGS[@]}"
+fi

@@ -1,0 +1,16 @@
+{
+  "name": "sandbox-lifecycle-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A basic Adobe sandbox create, execute, and destroy example.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env sandbox.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "dependencies": {
+    "@adobe/aio-lib-sandbox": "0.1.0-alpha.12"
+  }
+}

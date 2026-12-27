@@ -1,0 +1,17 @@
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_library")
+
+py_library(
+    name = "routes",
+    srcs = [
+        "__init__.py",
+        "health.py",
+    ],
+    visibility = [
+        "//app:__pkg__",
+        "//tests:__subpackages__",
+    ],
+    deps = [
+        "//app/models",
+        "@unified_ci_python_deps//fastapi",
+    ],
+)

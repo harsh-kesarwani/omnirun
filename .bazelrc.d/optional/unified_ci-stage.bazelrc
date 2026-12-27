@@ -1,0 +1,18 @@
+# ------
+# Note: this enables using the UCI team's "stage" build environment.
+# ------
+#
+# To enable the stage environment config, add the following line to your `.bazelrc.local`
+#
+# ```
+# try-import %workspace%/.bazelrc.d/optional/unified_ci-stage.bazelrc
+# ```
+#
+# and then run with
+#
+#     bazel --config=stage ...
+
+# Stage remote build configuration
+build:stage --remote_instance_name=main
+build:stage --remote_cache=grpcs://nativelink-stage.adobe.io:443
+build:stage --remote_executor=grpcs://nativelink-stage.adobe.io:443

@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "UserPromptSubmit": []
+  },
+  "permissions": {
+    "allow": [
+      "mcp__scout__search",
+      "mcp__scout__keyword_search",
+      "mcp__scout__regex_search",
+      "mcp__scout__go_to_definition",
+      "mcp__scout__find_references",
+      "mcp__scout__call_graph",
+      "mcp__scout__file_outline",
+      "mcp__scout__explain_symbol",
+      "mcp__scout__list_repositories",
+      "mcp__scout__investigate",
+      "mcp__scout__investigate_expand",
+      "mcp__scout__changes_affected_tests",
+      "mcp__scout__memory_search",
+      "mcp__scout__memory_read",
+      "mcp__scout__memory_write",
+      "mcp__scout__memory_vote",
+      "Bash(scout search:*)",
+      "Bash(scout keyword-search:*)",
+      "Bash(scout regex-search:*)",
+      "Bash(scout go-to-definition:*)",
+      "Bash(scout find-references:*)",
+      "Bash(scout call-graph:*)",
+      "Bash(scout explain-symbol:*)",
+      "Bash(scout file-outline:*)",
+      "Bash(scout list:*)",
+      "Bash(scout status:*)",
+      "Bash(scout doctor:*)",
+      "Bash(scout coderank:*)",
+      "Bash(scout usage:*)",
+      "Bash(scout evaluate:*)"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+version: 'v1'
+steps:
+  build:
+    artifacts:
+      - name: appgarageweekomnirun
+        platforms:
+            - id: //:linux_amd64
+        type: docker
+        bazel_target: '//:appgarageweekomnirun'
+        # In run_always/run_on_merge, test bazel_target requires a bazel_target
+        # build: it reports bazel-build results, not independently executed tests.
+        # For run/ACE/custom builds, use test run with a real test command instead
+        # (e.g. bazel test //:appgarageweekomnirun_tests), or switch the build to bazel_target.
+        # Applies to v1/v1Beta; pre_merge/post_merge aliases are v1Beta-only.
+        tests:
+           # Runs on every PR push and on merge to the default branch
+          run_always:
+            bazel_target: '//:appgarageweekomnirun_tests'
+          # # Runs only on merge to the default branch
+          # run_on_merge:
+            # run: |
+            #  echo "Hello run_on_merge tests..."

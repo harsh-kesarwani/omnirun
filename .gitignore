@@ -1,0 +1,18 @@
+*.iml
+.idea
+target
+.DS_Store
+dependency-reduced-pom.xml
+.settings
+.project
+.classpath
+bazel-*
+.bazelrc.local
+
+# Node sandbox example
+node_modules/
+.env
+.env.*
+!.env.example
+npm-debug.log*
+.npmrc

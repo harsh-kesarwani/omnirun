@@ -1,0 +1,17 @@
+load("@adobe_platform_python_rules//rules:python_rules.bzl", "py_library", "py_test")
+
+py_test(
+    name = "test_settings",
+    size = "small",
+    srcs = ["test_settings.py"],
+    deps = [
+        "//app/config",
+        "@unified_ci_python_deps//pytest",
+    ],
+)
+
+py_library(
+    name = "config",
+    srcs = ["__init__.py"],
+    visibility = ["//:__subpackages__"],
+)

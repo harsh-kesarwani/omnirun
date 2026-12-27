@@ -1,0 +1,13 @@
+# Import standard .bazelrc settings
+try-import %workspace%/.bazelrc.d/unified_ci.bazelrc
+
+# Match Unified CI's rules_oci compatibility setting.
+build --noincompatible_auto_exec_groups
+
+# Enable physical runfiles creation (required for containers)
+# Python py_binary needs actual files, not just manifest
+build --enable_runfiles
+build --build_runfile_links
+
+# If the file `.bazelrc.local`, exists it will be imported.
+try-import .bazelrc.local

@@ -1,0 +1,36 @@
+rewrite (repo.maven.apache.org)/(.*) artifactory.corp.adobe.com/artifactory/central-maven-remote/$1/$2
+rewrite (services.gradle.org)/(.*) https://artifactory.corp.adobe.com/artifactory/gradle-services/$2
+rewrite (repo1.maven.org)/maven2/(.*) artifactory.corp.adobe.com/artifactory/repo1/$2
+rewrite (github.com)/(.*) artifactory.corp.adobe.com/artifactory/go-github-remote/$2
+rewrite (mirror.bazel.build)/(.*) artifactory.corp.adobe.com/artifactory/generic-mirror-bazel-remote/$2
+rewrite (snapshot-cloudflare.debian.org/archive/debian/20240210T223313Z/pool/main/b/busybox/busybox-static_1.36.1-6_amd64.deb) artifactory.corp.adobe.com/artifactory/adobe-bazel-modules/busybox-static/1.36.1-6/busybox-static_1.36.1-6_amd64.deb
+rewrite (snapshot-cloudflare.debian.org/archive/debian/20240210T223313Z/pool/main/b/busybox/busybox-static_1.36.1-6_arm64.deb) artifactory.corp.adobe.com/artifactory/adobe-bazel-modules/busybox-static/1.36.1-6/busybox-static_1.36.1-6_arm64.deb
+rewrite (golang.org)/(.*)  artifactory.corp.adobe.com/artifactory/api/go/gocenter/$2
+rewrite (files.pythonhosted.org)/packages/(.*) artifactory.corp.adobe.com/artifactory/api/pypi/pypi-remote/packages/packages/$2
+
+# Node.js downloads via Artifactory remote (required by aspect_rules_lint for patcher utility)
+rewrite (nodejs.org)/dist/(.*) artifactory.corp.adobe.com/artifactory/nodejs-remote/$2
+
+# HashiCorp downloads via Artifactory remote (required by rules_multitool for tool distribution)
+rewrite (releases.hashicorp.com)/(.*) artifactory.corp.adobe.com/artifactory/releases-hashicorp-remote/$2
+
+# Zig downloads via Artifactory remote (required by ape to compile binaries)
+rewrite (ziglang.org)/(.*) artifactory.corp.adobe.com/artifactory/generic-ziglang-org-remote/$2
+
+# Cosmos downloads via Artifactory remote (required by ape for cross-platform APE loaders)
+rewrite (cosmo.zip)/pub/cosmos/(.*) artifactory.corp.adobe.com/artifactory/generic-cosmo-zip-pub-remote/$2
+
+# Required for gazelle targets to work locally though not required in CI
+allow go.dev
+allow dl.google.com
+
+# Corp Artifactory
+allow artifactory.corp.adobe.com
+allow docker-imgfact-release.dr.corp.adobe.com
+
+# APE toolchain (adobe_platform) fetches ape-m1.c from these hosts
+allow gitlab.arm.com
+allow raw.githubusercontent.com
+
+# Don't try to download from anywhere else
+block *

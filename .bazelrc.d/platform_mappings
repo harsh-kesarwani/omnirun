@@ -1,0 +1,8 @@
+# RBE platform mappings
+# For CI builds, the execution platform mapping is handled centrally
+# and does not rely on this file.
+platforms:
+  //:linux_amd64
+    --extra_execution_platforms=@adobe_platform//remote_exec/linux:x86_64
+  //:linux_arm64
+    --extra_execution_platforms=@adobe_platform//remote_exec/linux:aarch64

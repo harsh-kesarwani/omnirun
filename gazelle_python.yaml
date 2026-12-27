@@ -1,0 +1,40 @@
+# Manifest for Gazelle Python plugin - maps imports to platform-managed packages.
+# Uses @unified_ci_python_deps (adobe_platform_python_rules). Update modules_mapping
+# when adding new platform dependencies.
+---
+manifest:
+  modules_mapping:
+    annotated_types: annotated_types
+    anyio: anyio
+    certifi: certifi
+    click: click
+    dotenv: python_dotenv
+    fastapi: fastapi
+    gunicorn: gunicorn
+    h11: h11
+    httpcore: httpcore
+    httptools: httptools
+    httpx: httpx
+    idna: idna
+    iniconfig: iniconfig
+    packaging: packaging
+    pluggy: pluggy
+    py: pytest
+    pydantic: pydantic
+    pydantic_core: pydantic_core
+    pydantic_settings: pydantic_settings
+    pytest: pytest
+    pytest_asyncio: pytest_asyncio
+    ruff: ruff
+    sniffio: sniffio
+    starlette: starlette
+    typing_extensions: typing_extensions
+    tzdata: tzdata
+    uvicorn: uvicorn
+    uvloop: uvloop
+    watchfiles: watchfiles
+    websockets: websockets
+    yaml: pyyaml
+  pip_repository:
+    name: unified_ci_python_deps
+integrity: b473f3e20ee63a7226d0ffd214a5531327ce87d0773467c74ccd17ad8658a1f0

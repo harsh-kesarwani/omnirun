@@ -1,0 +1,80 @@
+module(
+    name = "appgarageweekomnirun",
+    version = "0.0.1",
+)
+
+# Unified CI common modules (hermetic C++ toolchains)
+include("//.MODULE.bazel.d:unified_ci.MODULE.bazel")
+
+# Adobe platform definitions (required by unified_ci.bazelrc)
+bazel_dep(name = "adobe_platform", version = "1.0.0")
+
+# Adobe Python rules (provides platform-managed unified_ci_python_deps)
+bazel_dep(name = "adobe_platform_python_rules", version = "1.5.0")
+
+# Core Bazel rules
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_python", version = "1.7.0")
+bazel_dep(name = "rules_oci", version = "2.0.1")
+
+# UV for hermetic dependency management
+bazel_dep(name = "rules_uv", version = "0.88.0")
+
+# Linting and formatting
+bazel_dep(name = "aspect_rules_lint", version = "1.10.2")
+bazel_dep(name = "rules_multirun", version = "0.13.0")
+
+# buildifier_prebuilt for formatting/linting Starlark files (BUILD, *.bzl)
+bazel_dep(name = "buildifier_prebuilt", version = "8.2.1.2", dev_dependency = True)
+
+# Gazelle for auto-generating BUILD.bazel files (same as Java repo)
+bazel_dep(name = "rules_go", version = "0.55.1")
+bazel_dep(name = "gazelle", version = "0.43.0")
+bazel_dep(name = "rules_python_gazelle_plugin", version = "1.7.0-rc4")
+
+# Python toolchain (3.12)
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    # Wire rules_python's bundled coverage.py so `bazel coverage` emits real lcov
+    # out of the box. Must live on the root module's toolchain: rules_python only
+    # honors the default toolchain (and its coverage setting) from the root module.
+    configure_coverage_tool = True,
+    is_default = True,
+    python_version = "3.12",
+)
+
+# Platform-managed Python dependencies (fastapi, gunicorn, pydantic, etc.)
+python_deps = use_extension(
+    "@adobe_platform_python_rules//extensions:python_deps.bzl",
+    "python_deps",
+)
+use_repo(python_deps, "unified_ci_python_deps")
+
+uv = use_extension("@rules_uv//uv:extensions.bzl", "uv")
+uv.toolchain(
+    uv_version = "0.9.11",
+)
+use_repo(uv, "uv_toolchains")
+
+# Service-specific deps (pre-wired). Add packages in pyproject.toml -> run //:requirements_service.update -> use @pypi_service// in BUILD.
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    extra_pip_args = [
+        "--index-url=https://artifactory.corp.adobe.com/artifactory/api/pypi/pypi-remote/simple",
+    ],
+    hub_name = "pypi_service",
+    python_version = "3.12",
+    requirements_lock = "//:requirements_service.lock",
+)
+use_repo(pip, "pypi_service")
+
+imgs = use_extension(
+    "@adobe_platform_python_rules//rules/container:base_images.bzl",
+    "python_base_images_ext",
+)
+use_repo(
+    imgs,
+    "python_312_base",
+    "python_312_base_linux_amd64",
+    "python_312_base_linux_arm64",
+)

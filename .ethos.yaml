@@ -1,0 +1,7 @@
+# Mandatory
+# List of deploy repositories which are used to define the configs for this application repository
+deploy_repositories:
+  # Mandatory
+  # Complete name of Git Repository
+  # Ex: github.com/Git_Org/Git_Repo
+- name: github.com/Adobe-Administration-Identity/garage-week-omnirun-deploy
